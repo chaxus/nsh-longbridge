@@ -135,8 +135,8 @@ pub fn DropdownMenu(props: DropdownMenuProps, cx: Scope<DropdownMenuEvent>) -> i
         }
     });
     let one = trigger::OnePress::new();
-    let change = move |open: bool, reason: OpenChangeReason| {
-        if reason == OpenChangeReason::TriggerPress && !one.first() {
+    let change_by = move |by: trigger::HeardBy, open: bool, reason: OpenChangeReason| {
+        if reason == OpenChangeReason::TriggerPress && !one.first(by) {
             return;
         }
         state.request(open, || {
@@ -144,8 +144,16 @@ pub fn DropdownMenu(props: DropdownMenuProps, cx: Scope<DropdownMenuEvent>) -> i
             close_focus.request(open, reason);
         });
     };
+    let change =
+        move |open: bool, reason: OpenChangeReason| change_by(trigger::HeardBy::Slot, open, reason);
     trigger::provide(
-        move || change(!state.get_untracked(), OpenChangeReason::TriggerPress),
+        move || {
+            change_by(
+                trigger::HeardBy::Button,
+                !state.get_untracked(),
+                OpenChangeReason::TriggerPress,
+            )
+        },
         is_open,
     );
     // An item of a `ButtonGroup` (a split button's menu): `nsh/base`'s view

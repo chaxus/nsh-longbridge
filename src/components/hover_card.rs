@@ -128,18 +128,26 @@ pub fn HoverCard(props: HoverCardProps, cx: Scope<HoverCardEvent>) -> impl IntoE
         })
     };
     let one = trigger::OnePress::new();
-    let change = move |open: bool, reason: OpenChangeReason| {
-        if reason == OpenChangeReason::TriggerPress && !one.first() {
+    let change_by = move |by: trigger::HeardBy, open: bool, reason: OpenChangeReason| {
+        if reason == OpenChangeReason::TriggerPress && !one.first(by) {
             return;
         }
         state.request(open, || cx.emit(HoverCardEvent::OpenChange(open, reason)));
     };
+    let change =
+        move |open: bool, reason: OpenChangeReason| change_by(trigger::HeardBy::Slot, open, reason);
     // A press opens it on touch screens only: on the desktops a press on
     // the trigger is the trigger's own, and the pointer resting on it
     // reaches the slot's element through a `Button` in it.
     if !desktop {
         trigger::provide(
-            move || change(!state.get_untracked(), OpenChangeReason::TriggerPress),
+            move || {
+                change_by(
+                    trigger::HeardBy::Button,
+                    !state.get_untracked(),
+                    OpenChangeReason::TriggerPress,
+                )
+            },
             is_open,
         );
     }

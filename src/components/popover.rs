@@ -149,8 +149,8 @@ pub fn Popover(props: PopoverProps, cx: Scope<PopoverEvent>) -> impl IntoElement
         })
     };
     let one = trigger::OnePress::new();
-    let change = move |open: bool, reason: OpenChangeReason| {
-        if reason == OpenChangeReason::TriggerPress && !one.first() {
+    let change_by = move |by: trigger::HeardBy, open: bool, reason: OpenChangeReason| {
+        if reason == OpenChangeReason::TriggerPress && !one.first(by) {
             return;
         }
         state.request(open, || {
@@ -158,8 +158,16 @@ pub fn Popover(props: PopoverProps, cx: Scope<PopoverEvent>) -> impl IntoElement
             close_focus.request(open, reason);
         });
     };
+    let change =
+        move |open: bool, reason: OpenChangeReason| change_by(trigger::HeardBy::Slot, open, reason);
     trigger::provide(
-        move || change(!state.get_untracked(), OpenChangeReason::TriggerPress),
+        move || {
+            change_by(
+                trigger::HeardBy::Button,
+                !state.get_untracked(),
+                OpenChangeReason::TriggerPress,
+            )
+        },
         is_open,
     );
     base_popover()

@@ -21,35 +21,52 @@
 //! ([`provide_open_inside`]): each overlay reports its open state to the
 //! nearest one ([`report_open`]).
 
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc};
 
-use nsh_core::{prelude::*, time::Instant};
+use nsh_core::prelude::*;
 
-/// Presses on a trigger closer than this are one press heard twice.
-const ONE_PRESS: Duration = Duration::from_millis(50);
+/// Who heard a press on a trigger.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HeardBy {
+    /// The trigger slot's view.
+    Slot,
+    /// A library pressable in the slot, through [`provide`].
+    Button,
+}
 
-/// Lets through the first of the presses that are one ([`ONE_PRESS`]):
-/// the slot's view's and the `Button`'s.
+/// Lets through one of the two times a press is heard, told apart by who
+/// heard it, never by the time between them: the app's answer to the first
+/// can take any time on a busy machine.
 #[derive(Clone, Copy)]
-pub(crate) struct OnePress(Signal<Option<Instant>>);
+pub(crate) struct OnePress {
+    /// Who heard the press let through, until its events are answered.
+    heard: Stored<Option<HeardBy>>,
+    owner: Owner,
+}
 
 impl OnePress {
     /// None heard yet.
     pub(crate) fn new() -> Self {
-        Self(signal(None))
+        Self {
+            heard: stored(None),
+            owner: Owner::current(),
+        }
     }
 
-    /// Whether this press is the first of its group (and to act on).
-    pub(crate) fn first(&self) -> bool {
-        let now = nsh_core::time::now();
-        if self
-            .0
-            .get_untracked()
-            .is_some_and(|at| now.saturating_duration_since(at) < ONE_PRESS)
-        {
+    /// Whether this press is to act on: not the one the other side has
+    /// just heard.
+    pub(crate) fn first(self, by: HeardBy) -> bool {
+        let heard = self.heard;
+        if heard.get().is_some_and(|other| other != by) {
+            heard.replace(None);
             return false;
         }
-        self.0.set(Some(now));
+        heard.replace(Some(by));
+        self.owner.run(|| {
+            after_answer(move || {
+                heard.replace(None);
+            })
+        });
         true
     }
 }

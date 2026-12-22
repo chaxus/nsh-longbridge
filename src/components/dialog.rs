@@ -1026,7 +1026,7 @@ pub(crate) fn root_moving(
     };
     trigger::provide(
         move || {
-            if one.first() {
+            if one.first(trigger::HeardBy::Button) {
                 press();
                 toggle(!open.get_untracked(), OpenChangeReason::TriggerPress)
             }
@@ -1050,7 +1050,7 @@ pub(crate) fn root_moving(
                     ..AccessibilityState::default()
                 })
                 .on_press(move || {
-                    if one.first() {
+                    if one.first(trigger::HeardBy::Slot) {
                         press();
                         change(!open.get_untracked(), OpenChangeReason::TriggerPress)
                     }

@@ -427,8 +427,8 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
     let own_open = signal(props.default_open.get_untracked());
     let is_open = move || props.open.get().unwrap_or_else(|| own_open.get());
     let one = trigger::OnePress::new();
-    let request = move |open: bool, reason: OpenChangeReason| {
-        if reason == OpenChangeReason::TriggerPress && !one.first() {
+    let request_by = move |by: trigger::HeardBy, open: bool, reason: OpenChangeReason| {
+        if reason == OpenChangeReason::TriggerPress && !one.first(by) {
             return;
         }
         if open && untracked(disabled) {
@@ -439,8 +439,17 @@ pub fn DatePicker(props: DatePickerProps, cx: Scope<DatePickerEvent>) -> impl In
         }
         cx.emit(DatePickerEvent::OpenChange(open, reason));
     };
+    let request = move |open: bool, reason: OpenChangeReason| {
+        request_by(trigger::HeardBy::Slot, open, reason)
+    };
     trigger::provide(
-        move || request(!untracked(is_open), OpenChangeReason::TriggerPress),
+        move || {
+            request_by(
+                trigger::HeardBy::Button,
+                !untracked(is_open),
+                OpenChangeReason::TriggerPress,
+            )
+        },
         is_open,
     );
     // Open, from the request to the end of the exit, the popup counts

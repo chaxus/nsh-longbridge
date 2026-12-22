@@ -85,6 +85,34 @@ fn the_trigger_opens_it_and_escape_closes_it() {
     assert_eq!(state.expanded, Some(false));
 }
 
+/// A popover whose app takes long to answer `onOpenChange`, as on a busy
+/// machine: the clock moves on by far more than the time between two real
+/// presses while its trigger's press is answered.
+#[component]
+fn SlowToAnswer() -> impl IntoElement {
+    view().pt(px(100.0)).pl(px(100.0)).items_start().child(
+        popover()
+            .trigger(button().child("Open"))
+            .on_open_change(|_: &PopoverEvent| {
+                let clock = nsh_core::time::current();
+                clock.advance_to(clock.now() + Duration::from_millis(500));
+            })
+            .child(text("Panel")),
+    )
+}
+
+/// A press opens it once, however long the app takes to answer, and the next
+/// press closes it.
+#[test]
+fn a_press_answered_slowly_opens_it_once() {
+    let mut app = start::<SlowToAnswer>(true);
+    for shown in [true, false, true, false] {
+        app.press("role:button[Open]").unwrap();
+        app.run_for(Duration::from_millis(400)).unwrap();
+        assert_eq!(app.shows("Panel"), shown);
+    }
+}
+
 #[test]
 fn a_press_outside_closes_it() {
     let mut app = start::<Basic>(true);
